@@ -6,12 +6,12 @@ import (
 )
 
 type LeakyBucket struct {
-	mu           sync.Mutex
-	requests     int
-	capacity     int
-	leakRate     int
-	leakPeriod   time.Duration
-	lastLeak     time.Time
+	mu         sync.Mutex
+	requests   int
+	capacity   int
+	leakRate   int
+	leakPeriod time.Duration
+	lastLeak   time.Time
 }
 
 func NewLeakyBucket(config BucketConfig) *LeakyBucket {
@@ -30,7 +30,7 @@ func (lb *LeakyBucket) Allow() bool {
 
 	now := time.Now()
 	elapsed := now.Sub(lb.lastLeak)
-	
+
 	if elapsed >= lb.leakPeriod {
 		leaks := int(elapsed / lb.leakPeriod * time.Duration(lb.leakRate))
 		lb.requests -= leaks
