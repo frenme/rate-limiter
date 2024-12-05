@@ -45,6 +45,35 @@ func (rl *RateLimiter) Allow(key string, algType AlgorithmType) bool {
 	return limiterEntry.algorithm.Allow()
 }
 
+func (rl *RateLimiter) SetLimit(key string, algType AlgorithmType, config algorithms.BucketConfig) {
+	entry, loaded := rl.limiters.LoadOrStore(key, &LimiterEntry{
+		algorithm: rl.createAlgorithm(algType, config),
+		algType:   algType,
+		lastUsed:  time.Now(),
+	})
+
+	if loaded {
+		limiterEntry := entry.(*LimiterEntry)
+		limiterEntry.algorithm.SetRate(config.Rate, config.Period)
+		limiterEntry.lastUsed = time.Now()
+	}
+}
+
+func (rl *RateLimiter) Reset(key string) {
+	if entry, ok := rl.limiters.Load(key); ok {
+		limiterEntry := entry.(*LimiterEntry)
+		limiterEntry.algorithm.Reset()
+		limiterEntry.lastUsed = time.Now()
+	}
+}
+
+func (rl *RateLimiter) Remove(key string) {
+	if entry, ok := rl.limiters.LoadAndDelete(key); ok {
+		limiterEntry := entry.(*LimiterEntry)
+		rl.returnToPool(limiterEntry)
+	}
+}
+
 func (rl *RateLimiter) createAlgorithm(algType AlgorithmType, config algorithms.BucketConfig) algorithms.LimiterAlgorithm {
 	switch algType {
 	case TokenBucket:
