@@ -41,8 +41,54 @@ func (s *Server) SetupRoutes() *http.ServeMux {
 	
 	mux.HandleFunc("/check", s.handleCheck)
 	mux.HandleFunc("/set-limit", s.handleSetLimit)
+	mux.HandleFunc("/reset", s.handleReset)
+	mux.HandleFunc("/remove", s.handleRemove)
 	
 	return mux
+}
+
+func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	key := r.URL.Query().Get("key")
+	if key == "" {
+		s.sendErrorResponse(w, "Key parameter is required", http.StatusBadRequest)
+		return
+	}
+
+	s.rateLimiter.Reset(key)
+
+	response := Response{
+		Success: true,
+		Message: "Limiter reset successfully",
+	}
+
+	s.sendJSONResponse(w, response)
+}
+
+func (s *Server) handleRemove(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	key := r.URL.Query().Get("key")
+	if key == "" {
+		s.sendErrorResponse(w, "Key parameter is required", http.StatusBadRequest)
+		return
+	}
+
+	s.rateLimiter.Remove(key)
+
+	response := Response{
+		Success: true,
+		Message: "Limiter removed successfully",
+	}
+
+	s.sendJSONResponse(w, response)
 }
 
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
@@ -120,11 +166,11 @@ func (s *Server) sendJSONResponse(w http.ResponseWriter, response Response) {
 func (s *Server) sendErrorResponse(w http.ResponseWriter, message string, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	
+
 	response := Response{
 		Success: false,
 		Message: message,
 	}
-	
+
 	json.NewEncoder(w).Encode(response)
 }
