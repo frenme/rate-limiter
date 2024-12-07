@@ -20,10 +20,15 @@ func main() {
 	
 	server := api.NewServer(rateLimiter)
 	mux := server.SetupRoutes()
+	
+	rateLimitedMux := api.RateLimitMiddleware(rateLimiter)(mux)
 
 	httpServer := &http.Server{
-		Addr:    ":8080",
-		Handler: mux,
+		Addr:         ":8080",
+		Handler:      rateLimitedMux,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 
 	httpServer.ListenAndServe()
