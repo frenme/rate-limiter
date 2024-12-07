@@ -38,12 +38,12 @@ func NewServer(rateLimiter *limiter.RateLimiter) *Server {
 
 func (s *Server) SetupRoutes() *http.ServeMux {
 	mux := http.NewServeMux()
-	
+
 	mux.HandleFunc("/check", s.handleCheck)
 	mux.HandleFunc("/set-limit", s.handleSetLimit)
 	mux.HandleFunc("/reset", s.handleReset)
 	mux.HandleFunc("/remove", s.handleRemove)
-	
+
 	return mux
 }
 
