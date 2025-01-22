@@ -1,3 +1,4 @@
+// Package api provides HTTP handlers for rate limiter management.
 package api
 
 import (

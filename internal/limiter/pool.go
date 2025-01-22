@@ -1,3 +1,4 @@
+// Package limiter provides rate limiting functionality with object pooling.
 package limiter
 
 import (

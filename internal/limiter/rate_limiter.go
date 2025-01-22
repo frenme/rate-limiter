@@ -17,11 +17,13 @@ type RateLimiter struct {
 	limiters     sync.Map
 	cleanupMutex sync.Mutex
 	defaultConfig algorithms.BucketConfig
+	stopCleanup  chan struct{}
 }
 
 func NewRateLimiter(defaultConfig algorithms.BucketConfig) *RateLimiter {
 	rl := &RateLimiter{
 		defaultConfig: defaultConfig,
+		stopCleanup:   make(chan struct{}),
 	}
 	
 	go rl.cleanup()
@@ -93,20 +95,29 @@ func (rl *RateLimiter) cleanup() {
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		rl.cleanupMutex.Lock()
-		cutoff := time.Now().Add(-10 * time.Minute)
-		
-		rl.limiters.Range(func(key, value interface{}) bool {
-			entry := value.(*LimiterEntry)
-			if entry.lastUsed.Before(cutoff) {
-				rl.limiters.Delete(key)
-				rl.returnToPool(entry)
-			}
-			return true
-		})
-		rl.cleanupMutex.Unlock()
+	for {
+		select {
+		case <-ticker.C:
+			rl.cleanupMutex.Lock()
+			cutoff := time.Now().Add(-10 * time.Minute)
+			
+			rl.limiters.Range(func(key, value interface{}) bool {
+				entry := value.(*LimiterEntry)
+				if entry.lastUsed.Before(cutoff) {
+					rl.limiters.Delete(key)
+					rl.returnToPool(entry)
+				}
+				return true
+			})
+			rl.cleanupMutex.Unlock()
+		case <-rl.stopCleanup:
+			return
+		}
 	}
+}
+
+func (rl *RateLimiter) Stop() {
+	close(rl.stopCleanup)
 }
 
 func (rl *RateLimiter) returnToPool(entry *LimiterEntry) {

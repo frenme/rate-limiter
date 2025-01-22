@@ -1,3 +1,4 @@
+// Package algorithms provides rate limiting algorithms implementations.
 package algorithms
 
 import "time"
